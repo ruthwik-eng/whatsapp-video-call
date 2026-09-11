@@ -35,7 +35,9 @@ self.addEventListener('push', (event) => {
     tag: callId ? `incoming-call-${callId}` : 'incoming-call',
     renotify: true,
     requireInteraction: true, // Persists on screen until answered or dismissed (phone call UX)
-    vibrate: [300, 100, 300, 100, 300, 100, 600],
+    silent: false,
+    sound: '/ringtone.mp3',
+    vibrate: [500, 250, 500, 250, 1000, 300, 500, 250, 500, 250, 1000, 300, 500, 250, 500],
     actions: [
       { action: 'answer', title: '📞 Answer' },
       { action: 'decline', title: '❌ Decline' },
@@ -47,7 +49,25 @@ self.addEventListener('push', (event) => {
     },
   };
 
-  event.waitUntil(self.registration.showNotification(title, options));
+  // Wake up any background or minimized window to start playing custom audio
+  const clientWakeup = self.clients
+    .matchAll({ type: 'window', includeUncontrolled: true })
+    .then((clientList) => {
+      clientList.forEach((client) => {
+        client.postMessage({
+          type: 'INCOMING_CALL_PUSH',
+          callId,
+          callerName,
+        });
+      });
+    });
+
+  event.waitUntil(
+    Promise.all([
+      self.registration.showNotification(title, options),
+      clientWakeup,
+    ])
+  );
 });
 
 self.addEventListener('notificationclick', (event) => {
