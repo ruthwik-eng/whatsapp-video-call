@@ -1,0 +1,32 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    match /users/{userId} {
+      allow read: if isSignedIn();
+      allow write: if isSignedIn() && request.auth.uid == userId;
+    }
+
+    match /contacts/{contactId} {
+      allow read, delete: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+      allow create: if isSignedIn() && request.resource.data.ownerId == request.auth.uid;
+    }
+
+    match /calls/{callId} {
+      allow create: if isSignedIn() && request.resource.data.callerId == request.auth.uid;
+      allow read, update, delete: if isSignedIn() &&
+        (resource.data.callerId == request.auth.uid ||
+         resource.data.calleeId == request.auth.uid);
+
+      match /offerCandidates/{candidateId} {
+        allow read, create, delete: if isSignedIn();
+      }
+      match /answerCandidates/{candidateId} {
+        allow read, create, delete: if isSignedIn();
+      }
+    }
+  }
+}
