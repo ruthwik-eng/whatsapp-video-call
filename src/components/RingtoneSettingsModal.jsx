@@ -11,6 +11,7 @@ import {
   X,
   Sparkles,
   RefreshCw,
+  Bell,
 } from 'lucide-react';
 import {
   saveCustomRingtone,
@@ -27,6 +28,7 @@ export default function RingtoneSettingsModal({ isOpen, onClose }) {
   const [isPlaying, setIsPlaying] = useState(false);
   const [loading, setLoading] = useState(true);
   const [statusMessage, setStatusMessage] = useState('');
+  const [testAlertState, setTestAlertState] = useState('');
   const fileInputRef = useRef(null);
 
   const audioRef = useRef(null);
@@ -160,6 +162,39 @@ export default function RingtoneSettingsModal({ isOpen, onClose }) {
     }
   };
 
+  const handleTestDeviceAlert = async () => {
+    setTestAlertState('testing');
+    try {
+      if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
+        navigator.vibrate([400, 200, 400, 200, 800]);
+      }
+      if ('serviceWorker' in navigator) {
+        const reg = await navigator.serviceWorker.ready;
+        if (reg && reg.showNotification) {
+          await reg.showNotification('📞 WhatsApp Video Call (Test Ring)', {
+            body: 'Incoming call alerts & vibrations are active on this device!',
+            icon: '/vite.svg',
+            badge: '/vite.svg',
+            tag: 'test-ringtone-alert',
+            renotify: true,
+            vibrate: [400, 200, 400, 200, 800],
+            requireInteraction: false,
+          });
+        }
+      } else if ('Notification' in window && Notification.permission === 'granted') {
+        new Notification('📞 WhatsApp Video Call (Test Ring)', {
+          body: 'Incoming call alerts & vibrations are active on this device!',
+          icon: '/vite.svg',
+        });
+      }
+      setTestAlertState('done');
+      setTimeout(() => setTestAlertState(''), 3000);
+    } catch (e) {
+      console.warn('Device alert test error:', e);
+      setTestAlertState('');
+    }
+  };
+
   if (!isOpen) return null;
 
   const formatFileSize = (bytes) => {
@@ -277,6 +312,24 @@ export default function RingtoneSettingsModal({ isOpen, onClose }) {
             onChange={handleVolumeChange}
             className="w-full accent-[#00a884] h-1.5 bg-neutral-700 rounded-lg cursor-pointer"
           />
+
+          {/* Device Alert & Vibration Test */}
+          <div className="pt-2 border-t border-white/5">
+            <button
+              onClick={handleTestDeviceAlert}
+              disabled={testAlertState === 'testing'}
+              className="w-full flex items-center justify-center space-x-2 py-2 px-3 rounded-xl bg-[#111b21] hover:bg-[#202c33] active:scale-[0.99] border border-white/5 text-[#8696a0] hover:text-[#e9edef] text-xs transition-colors cursor-pointer"
+            >
+              <Bell className="w-3.5 h-3.5 text-[#00a884]" />
+              <span>
+                {testAlertState === 'testing'
+                  ? 'Triggering phone vibration & alert...'
+                  : testAlertState === 'done'
+                  ? 'Alert & vibration triggered!'
+                  : 'Test Phone Vibration & Push Alert'}
+              </span>
+            </button>
+          </div>
         </div>
 
         {/* Feedback Status */}

@@ -76,11 +76,11 @@ export default function NotificationBanner({ currentUser }) {
     }
   };
 
-  if (dismissed) {
+  // Once alerts are active and granted, completely hide the banner for a clean UI
+  if (dismissed || permission === 'granted') {
     return null;
   }
 
-  const isGranted = permission === 'granted';
   const isDenied = permission === 'denied';
   const isUnsupported = permission === 'unsupported' || !isPushNotificationSupported();
 
