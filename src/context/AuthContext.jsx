@@ -5,6 +5,8 @@ import {
   signOut,
   onAuthStateChanged,
   updateProfile,
+  signInWithPopup,
+  GoogleAuthProvider,
 } from 'firebase/auth';
 import {
   doc,
@@ -111,6 +113,36 @@ export function AuthProvider({ children }) {
     return cred.user;
   };
 
+  // Sign in with Google Popup
+  const loginWithGoogle = async () => {
+    const provider = new GoogleAuthProvider();
+    provider.setCustomParameters({ prompt: 'select_account' });
+    const cred = await signInWithPopup(auth, provider);
+
+    // Ensure users/{uid} document exists in Firestore
+    if (cred.user) {
+      const userDocRef = doc(db, 'users', cred.user.uid);
+      try {
+        const docSnap = await getDoc(userDocRef);
+        if (!docSnap.exists()) {
+          const initialData = {
+            displayName: cred.user.displayName || cred.user.email.split('@')[0],
+            email: cred.user.email.toLowerCase(),
+            usernameLower: (cred.user.displayName || cred.user.email.split('@')[0]).toLowerCase(),
+            status: 'online',
+            lastSeen: serverTimestamp(),
+            createdAt: serverTimestamp(),
+          };
+          await setDoc(userDocRef, initialData);
+          setUserProfile(initialData);
+        }
+      } catch (err) {
+        console.warn('Could not provision Google user doc:', err);
+      }
+    }
+    return cred.user;
+  };
+
   // Sign out user and mark status as offline
   const logout = async () => {
     if (auth.currentUser) {
@@ -133,6 +165,7 @@ export function AuthProvider({ children }) {
     loading,
     signup,
     login,
+    loginWithGoogle,
     logout,
   };
 
