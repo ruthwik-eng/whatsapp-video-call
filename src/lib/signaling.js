@@ -12,6 +12,7 @@ import {
 } from 'firebase/firestore';
 import { db } from './firebase';
 import { createPeerConnection, stopMediaStream, applySenderBitrate } from './webrtc';
+import { sendCallPushNotification } from './pushNotifications';
 
 
 /**
@@ -105,6 +106,13 @@ export async function startCall({
     offer,
     answer: null,
     createdAt: serverTimestamp(),
+  });
+
+  // Dispatch background Web Push notification so callee device rings even if browser is closed
+  sendCallPushNotification({
+    calleeUid,
+    callId: callDocRef.id,
+    callerName: callerUser.displayName || callerUser.email || 'Someone',
   });
 
   let unsubscribeCall = null;

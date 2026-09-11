@@ -13,6 +13,7 @@ import { useAuth } from '../context/AuthContext';
 import { usePresence, isContactOnline } from '../hooks/usePresence';
 import ContactListItem from '../components/ContactListItem';
 import AddContactModal from '../components/AddContactModal';
+import NotificationBanner from '../components/NotificationBanner';
 import {
   Video,
   UserPlus,
@@ -179,6 +180,9 @@ export default function Contacts({ onCallInitiated }) {
 
       {/* Main Content */}
       <main className="flex-1 max-w-4xl w-full mx-auto p-4 sm:p-6 space-y-6">
+        {/* Push Notification Banner */}
+        <NotificationBanner currentUser={currentUser} />
+
         {/* Navigation Tabs */}
         <div className="flex items-center space-x-2 border-b border-[#222e35] pb-3">
           <button
