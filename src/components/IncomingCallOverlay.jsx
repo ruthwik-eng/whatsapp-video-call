@@ -17,6 +17,9 @@ export default function IncomingCallOverlay({ incomingCall, onDecline }) {
       const AudioCtxClass = window.AudioContext || window.webkitAudioContext;
       if (AudioCtxClass) {
         audioCtx = new AudioCtxClass();
+        if (audioCtx.state === 'suspended') {
+          audioCtx.resume().catch(() => {});
+        }
 
         const playChime = () => {
           if (!isPlaying || !audioCtx || audioCtx.state === 'closed') return;
@@ -29,14 +32,14 @@ export default function IncomingCallOverlay({ incomingCall, onDecline }) {
             osc.frequency.setValueAtTime(440, now);
             osc.frequency.exponentialRampToValueAtTime(880, now + 0.3);
 
-            gain.gain.setValueAtTime(0.1, now);
-            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.5);
+            gain.gain.setValueAtTime(0.15, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.6);
 
             osc.connect(gain);
             gain.connect(audioCtx.destination);
 
             osc.start(now);
-            osc.stop(now + 0.5);
+            osc.stop(now + 0.6);
           } catch (e) {
             // Audio context policy
           }
@@ -49,9 +52,44 @@ export default function IncomingCallOverlay({ incomingCall, onDecline }) {
       console.warn('Web Audio chime not permitted:', e);
     }
 
+    // Physical device vibration (phones & vibrating devices)
+    let vibrateInterval = null;
+    if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
+      try {
+        navigator.vibrate([400, 200, 400, 200, 800]);
+        vibrateInterval = setInterval(() => {
+          navigator.vibrate([400, 200, 400, 200, 800]);
+        }, 2000);
+      } catch (e) {
+        console.warn('Vibration API error:', e);
+      }
+    }
+
+    // If tab is in background/minimized, trigger an immediate high-priority system notification
+    if (typeof document !== 'undefined' && document.hidden && 'Notification' in window && Notification.permission === 'granted') {
+      try {
+        const notif = new Notification(`📞 Incoming Call from ${incomingCall.callerName || 'Someone'}`, {
+          body: 'Tap to answer WhatsApp Video Call',
+          icon: '/vite.svg',
+          tag: `incoming-${incomingCall.id}`,
+          requireInteraction: true,
+        });
+        notif.onclick = () => {
+          window.focus();
+          notif.close();
+        };
+      } catch (e) {
+        console.warn('Foreground notification error:', e);
+      }
+    }
+
     return () => {
       isPlaying = false;
       if (intervalId) clearInterval(intervalId);
+      if (vibrateInterval) clearInterval(vibrateInterval);
+      if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
+        navigator.vibrate(0);
+      }
       if (audioCtx && audioCtx.state !== 'closed') {
         audioCtx.close().catch(() => {});
       }

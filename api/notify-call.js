@@ -1,4 +1,4 @@
-const webpush = require('web-push');
+import webpush from 'web-push';
 
 const VAPID_PUBLIC_KEY =
   process.env.VITE_VAPID_PUBLIC_KEY ||
@@ -18,7 +18,7 @@ try {
   console.warn('VAPID setup warning:', e);
 }
 
-module.exports = async function handler(req, res) {
+export default async function handler(req, res) {
   // CORS support
   res.setHeader('Access-Control-Allow-Credentials', 'true');
   res.setHeader('Access-Control-Allow-Origin', '*');
@@ -37,7 +37,16 @@ module.exports = async function handler(req, res) {
   }
 
   try {
-    const { subscriptions, callId, callerName } = req.body || {};
+    let body = req.body;
+    if (typeof body === 'string') {
+      try {
+        body = JSON.parse(body);
+      } catch (e) {
+        // ignore json parse error if already object
+      }
+    }
+
+    const { subscriptions, callId, callerName } = body || {};
 
     if (!subscriptions || !Array.isArray(subscriptions) || subscriptions.length === 0) {
       return res.status(200).json({
@@ -73,9 +82,10 @@ module.exports = async function handler(req, res) {
       success: true,
       delivered,
       total: subscriptions.length,
+      results,
     });
   } catch (error) {
     console.error('Push notification dispatch error:', error);
     return res.status(500).json({ error: error.message || 'Internal Server Error' });
   }
-};
+}
