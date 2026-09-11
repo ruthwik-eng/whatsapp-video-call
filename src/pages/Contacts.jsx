@@ -14,6 +14,7 @@ import { usePresence, isContactOnline } from '../hooks/usePresence';
 import ContactListItem from '../components/ContactListItem';
 import AddContactModal from '../components/AddContactModal';
 import NotificationBanner from '../components/NotificationBanner';
+import RingtoneSettingsModal from '../components/RingtoneSettingsModal';
 import {
   Video,
   UserPlus,
@@ -27,6 +28,7 @@ import {
   PhoneMissed,
   Clock,
   Trash2,
+  Music,
 } from 'lucide-react';
 import { getCallHistory, clearCallHistory } from '../lib/callHistory';
 
@@ -40,6 +42,7 @@ export default function Contacts({ onCallInitiated }) {
   const [loading, setLoading] = useState(true);
   const [filterQuery, setFilterQuery] = useState('');
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+  const [isRingtoneModalOpen, setIsRingtoneModalOpen] = useState(false);
 
   // Load call history on mount and when tab changes
   useEffect(() => {
@@ -159,6 +162,15 @@ export default function Contacts({ onCallInitiated }) {
           </div>
 
           <div className="flex items-center space-x-2">
+            <button
+              onClick={() => setIsRingtoneModalOpen(true)}
+              title="Ringtone Settings"
+              className="flex items-center space-x-1.5 p-2 sm:px-3 sm:py-2 text-[#8696a0] hover:text-[#00a884] hover:bg-[#202c33] rounded-xl transition-colors active:scale-95 cursor-pointer"
+            >
+              <Music className="w-4 h-4" />
+              <span className="hidden sm:inline text-xs font-medium">Ringtone</span>
+            </button>
+
             <button
               onClick={() => setIsAddModalOpen(true)}
               className="flex items-center space-x-1.5 bg-[#00a884] hover:bg-[#02906f] active:scale-95 text-[#111b21] font-semibold text-xs py-2 px-3.5 rounded-xl transition-all shadow-sm"
@@ -395,6 +407,12 @@ export default function Contacts({ onCallInitiated }) {
         isOpen={isAddModalOpen}
         onClose={() => setIsAddModalOpen(false)}
         existingContactUids={existingUids}
+      />
+
+      {/* Ringtone Settings Modal */}
+      <RingtoneSettingsModal
+        isOpen={isRingtoneModalOpen}
+        onClose={() => setIsRingtoneModalOpen(false)}
       />
     </div>
   );

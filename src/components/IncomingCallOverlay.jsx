@@ -1,56 +1,70 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Video, PhoneOff, Phone } from 'lucide-react';
+import {
+  getCustomRingtone,
+  getRingtoneVolume,
+  playDefaultMelodicChime,
+} from '../lib/ringtoneManager';
 
 export default function IncomingCallOverlay({ incomingCall, onDecline }) {
   const navigate = useNavigate();
+  const audioInstanceRef = useRef(null);
 
-  // Gentle synthesizer ringtone using Web Audio API
+  // Play custom audio file or WhatsApp melodic marimba chime
   useEffect(() => {
     if (!incomingCall) return;
 
     let isPlaying = true;
     let audioCtx = null;
     let intervalId = null;
+    let objectUrl = null;
+    const masterVolume = getRingtoneVolume();
 
-    try {
-      const AudioCtxClass = window.AudioContext || window.webkitAudioContext;
-      if (AudioCtxClass) {
-        audioCtx = new AudioCtxClass();
-        if (audioCtx.state === 'suspended') {
-          audioCtx.resume().catch(() => {});
+    // Check for user-uploaded custom ringtone first
+    getCustomRingtone()
+      .then((customRecord) => {
+        if (!isPlaying) return;
+
+        if (customRecord?.blob) {
+          // Play custom MP3/WAV
+          objectUrl = URL.createObjectURL(customRecord.blob);
+          const audio = new Audio(objectUrl);
+          audio.volume = masterVolume;
+          audio.loop = true;
+          audioInstanceRef.current = audio;
+
+          audio.play().catch((err) => {
+            console.warn('Custom ringtone autoplay error, fallback to chime:', err);
+            startDefaultChime();
+          });
+        } else {
+          startDefaultChime();
         }
+      })
+      .catch(() => {
+        if (isPlaying) startDefaultChime();
+      });
 
-        const playChime = () => {
-          if (!isPlaying || !audioCtx || audioCtx.state === 'closed') return;
-          try {
-            const now = audioCtx.currentTime;
-            const osc = audioCtx.createOscillator();
-            const gain = audioCtx.createGain();
-
-            osc.type = 'sine';
-            osc.frequency.setValueAtTime(440, now);
-            osc.frequency.exponentialRampToValueAtTime(880, now + 0.3);
-
-            gain.gain.setValueAtTime(0.15, now);
-            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.6);
-
-            osc.connect(gain);
-            gain.connect(audioCtx.destination);
-
-            osc.start(now);
-            osc.stop(now + 0.6);
-          } catch (e) {
-            // Audio context policy
+    const startDefaultChime = () => {
+      try {
+        const AudioCtxClass = window.AudioContext || window.webkitAudioContext;
+        if (AudioCtxClass) {
+          audioCtx = new AudioCtxClass();
+          if (audioCtx.state === 'suspended') {
+            audioCtx.resume().catch(() => {});
           }
-        };
 
-        playChime();
-        intervalId = setInterval(playChime, 2500);
+          playDefaultMelodicChime(audioCtx, masterVolume);
+          intervalId = setInterval(() => {
+            if (!isPlaying) return;
+            playDefaultMelodicChime(audioCtx, masterVolume);
+          }, 2200);
+        }
+      } catch (e) {
+        console.warn('Web Audio chime not permitted:', e);
       }
-    } catch (e) {
-      console.warn('Web Audio chime not permitted:', e);
-    }
+    };
 
     // Physical device vibration (phones & vibrating devices)
     let vibrateInterval = null;
@@ -85,6 +99,14 @@ export default function IncomingCallOverlay({ incomingCall, onDecline }) {
 
     return () => {
       isPlaying = false;
+      if (audioInstanceRef.current) {
+        audioInstanceRef.current.pause();
+        audioInstanceRef.current.currentTime = 0;
+        audioInstanceRef.current = null;
+      }
+      if (objectUrl) {
+        URL.revokeObjectURL(objectUrl);
+      }
       if (intervalId) clearInterval(intervalId);
       if (vibrateInterval) clearInterval(vibrateInterval);
       if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {

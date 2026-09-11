@@ -12,6 +12,7 @@ import {
 } from '../lib/webrtc';
 import { startCall, answerCall, endCall, deleteCallAndSubcollections } from '../lib/signaling';
 import { saveCallHistoryItem } from '../lib/callHistory';
+import { playOutgoingRingback } from '../lib/ringtoneManager';
 import {
   PhoneOff,
   Mic,
@@ -295,6 +296,41 @@ export default function Call() {
       if (ringingIntervalRef.current) clearInterval(ringingIntervalRef.current);
     };
   }, [isCaller, callStatus, activeCallId]);
+
+  // Soft outgoing phone ringback tone while dialing contact
+  useEffect(() => {
+    if (!isCaller || callStatus !== 'ringing') return;
+
+    let audioCtx = null;
+    let ringbackInterval = null;
+    let isPlaying = true;
+
+    try {
+      const AudioCtxClass = window.AudioContext || window.webkitAudioContext;
+      if (AudioCtxClass) {
+        audioCtx = new AudioCtxClass();
+        if (audioCtx.state === 'suspended') {
+          audioCtx.resume().catch(() => {});
+        }
+
+        playOutgoingRingback(audioCtx, 0.4);
+        ringbackInterval = setInterval(() => {
+          if (!isPlaying) return;
+          playOutgoingRingback(audioCtx, 0.4);
+        }, 3000);
+      }
+    } catch (e) {
+      console.warn('Outgoing ringback audio error:', e);
+    }
+
+    return () => {
+      isPlaying = false;
+      if (ringbackInterval) clearInterval(ringbackInterval);
+      if (audioCtx && audioCtx.state !== 'closed') {
+        audioCtx.close().catch(() => {});
+      }
+    };
+  }, [isCaller, callStatus]);
 
   // Duration timer when connected
   useEffect(() => {
